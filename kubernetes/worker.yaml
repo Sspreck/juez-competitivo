@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-deployment
+  labels:
+    app: worker
+spec:
+  replicas: 1  # <-- Asignado 1 réplica de forma explícita
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+      - name: worker
+        image: juez-worker:v1
+        imagePullPolicy: IfNotPresent 
+        env:
+        - name: REDIS_HOST
+          value: "redis-service"
+        - name: REDIS_PORT
+          value: "6379"
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        
+        # --- CONFIGURACIÓN DE VOLÚMENES DEL CONTENEDOR ---
+        volumeMounts:
+        - name: docker-socket
+          mountPath: /var/run/docker.sock
+
+        # --- CONFIGURACIÓN DE TOLERANCIA A FALLOS (LivenessProbe) ---
+        # CORREGIDO: Movido adentro del bloque de contenedor
+        livenessProbe:
+          exec:
+            command:
+            - pgrep
+            - -f
+            - judge.py
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          failureThreshold: 3
+
+      # --- CONFIGURACIÓN DE VOLÚMENES DEL POD ---
+      # CORREGIDO: Unificado al final del Pod, fuera del bloque de containers
+      volumes:
+      - name: docker-socket
+        hostPath:
+          path: /var/run/docker.sock

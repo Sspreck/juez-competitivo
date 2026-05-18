@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:alpine
+    container_name: redis-server
+    ports:
+      - "6375:6379"
+    networks:
+      - judge-network
+
+  api:
+    build: ./api-service
+    container_name: api-service
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - redis
+    networks:
+      - judge-network
+
+  worker:
+    build: ./worker
+    container_name: worker-service
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - redis
+    networks:
+      - judge-network
+
+networks:
+  judge-network:
+    driver: bridge

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juez en Línea - Programacion Competitivo</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans min-h-screen p-6">
+
+    <div class="max-w-5xl mx-auto space-y-6">
+        <!-- Encabezado -->
+        <header class="border-b border-gray-800 pb-4">
+            <h1 class="text-3xl font-bold text-blue-400">Juez de Programación Concursante</h1>
+            <p class="text-gray-400 text-sm">Plataforma automatizada de evaluación en entornos aislados</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Columna Izquierda: Problemas y Envío -->
+            <div class="md:col-span-1 space-y-6">
+                <!-- Sección 1: Descarga de Problemas -->
+                <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                    <h2 class="text-xl font-semibold mb-3 text-blue-300">1. Lista de Problemas</h2>
+                    <div class="space-y-2">
+                        <a href="/download/problema_A.pdf" download class="block p-3 bg-gray-700 hover:bg-gray-600 rounded text-sm font-medium transition text-center text-white">
+                            Descargar Problema A (PDF)
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Sección 2: Formulario de Envío -->
+                <div class="bg-gray-800 p-4 rounded-lg border border-gray-700">
+                    <h2 class="text-xl font-semibold mb-3 text-blue-300">2. Enviar Solución</h2>
+                    <form id="uploadForm" class="space-y-4">
+                        <div>
+                            <label class="block text-xs uppercase text-gray-400 font-bold mb-1">ID del Problema</label>
+                            <input type="text" id="problemId" value="A" readonly class="w-full p-2 bg-gray-700 border border-gray-600 rounded text-sm focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs uppercase text-gray-400 font-bold mb-1">Archivo de Código (.py)</label>
+                            <input type="file" id="codeFile" accept=".py" required class="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer">
+                        </div>
+                        <button type="submit" class="w-full py-2 bg-green-600 hover:bg-green-500 font-bold rounded text-sm transition">
+                            Enviar al Juez
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Columna Derecha: Monitor de Estados -->
+            <div class="md:col-span-2">
+                <div class="bg-gray-800 p-4 rounded-lg border border-gray-700 h-full">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-blue-300">Historial de Envíos</h2>
+                        <button onclick="fetchStatuses()" class="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-xs rounded font-medium transition">
+                            Actualizar
+                        </button>
+                    </div>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-gray-700 text-xs uppercase text-gray-400">
+                                <tr>
+                                    <th class="p-3">ID Envío</th>
+                                    <th class="p-3">Problema</th>
+                                    <th class="p-3 text-center">Veredicto</th>
+                                </tr>
+                            </thead>
+                            <tbody id="statusTableBody" class="divide-y divide-gray-700">
+                                <!-- Filas inyectadas por JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:8000";
+        let enviosLocales = JSON.parse(localStorage.getItem('juez_envios')) || [];
+
+        // Enviar archivo a la API
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fileInput = document.getElementById('codeFile');
+            const problemId = document.getElementById('problemId').value;
+            
+            if (!fileInput.files[0]) return;
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            try {
+                const response = await fetch(`${API_URL}/submit?problem_id=${problemId}`, {
+                    method: "POST",
+                    body: formData
+                });
+                const data = await response.json();
+                
+                // Guardar ID en almacenamiento local para monitorearlo
+                enviosLocales.unshift({ id: data.assignment_id, problem: problemId, status: "In Queue" });
+                localStorage.setItem('juez_envios', JSON.stringify(enviosLocales));
+                
+                fileInput.value = "";
+                renderTable();
+                fetchStatuses();
+            } catch (error) {
+                alert("Error al conectar con la API");
+            }
+        });
+
+        // Renderizar tabla en pantalla
+        function renderTable() {
+            const tbody = document.getElementById('statusTableBody');
+            tbody.innerHTML = enviosLocales.map(envio => {
+                let badgeColor = "bg-yellow-600 text-white";
+                if (envio.status === "AC") badgeColor = "bg-green-600 text-white font-bold";
+                if (envio.status === "WA") badgeColor = "bg-red-600 text-white font-bold";
+                
+                return `
+                    <tr class="hover:bg-gray-750 transition">
+                        <td class="p-3 font-mono text-xs text-gray-400">${envio.id}</td>
+                        <td class="p-3 font-medium">${envio.problem}</td>
+                        <td class="p-3 text-center">
+                            <span class="px-2 py-1 rounded text-xs ${badgeColor}">${envio.status}</span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Consultar el estado real de cada envío en la API
+        async function fetchStatuses() {
+            if (enviosLocales.length === 0) return;
+
+            for (let envio of enviosLocales) {
+                if (envio.status === "AC" || envio.status === "WA") continue; // Ya procesados
+                try {
+                    const res = await fetch(`${API_URL}/status/${envio.id}`);
+                    const data = await res.json();
+                    envio.status = data.status;
+                } catch (e) {
+                    console.error("Error al consultar ID: " + envio.id);
+                }
+            }
+            localStorage.setItem('juez_envios', JSON.stringify(enviosLocales));
+            renderTable();
+        }
+
+        // Inicializar tabla y auto-actualizar cada 3 segundos
+        renderTable();
+        fetchStatuses();
+        setInterval(fetchStatuses, 3000);
+    </script>
+</body>
+</html>
